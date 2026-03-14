@@ -1,0 +1,100 @@
+using System;
+using System.Threading;
+
+namespace ConsoleApp1
+{
+    class Program
+    {
+        static string result = "";
+        static object locker = new object();
+
+        static Semaphore semaphore = new Semaphore(3, 3);
+
+        static void Main(string[] args)
+        {
+            Console.Write("Enter num: ");
+            int num = int.Parse(Console.ReadLine());
+
+            if (num > 26)
+            {
+                num = 26;
+                Console.WriteLine("Max amount of  letters is 26");
+            }
+
+            Console.WriteLine("max 3 threads");
+
+            Thread[] threads = new Thread[num];
+
+            for (int i = 0; i < num; i++)
+            {
+                int index = i;
+                threads[i] = new Thread(() => WorkLimited(index));
+                threads[i].Start();
+            }
+
+            for (int i = 0; i < num; i++)
+            {
+                threads[i].Join();
+            }
+
+            Console.WriteLine("Result: " + result);
+
+            result = "";
+
+            Console.WriteLine();
+            Console.WriteLine("ThreadPool");
+
+            ManualResetEvent done = new ManualResetEvent(false);
+            int counter = num;
+
+            for (int i = 0; i < num; i++)
+            {
+                int index = i;
+
+                ThreadPool.QueueUserWorkItem(state =>
+                {
+                    WorkPool(index);
+
+                    if (Interlocked.Decrement(ref counter) == 0)
+                        done.Set();
+                });
+            }
+
+            done.WaitOne();
+
+            Console.WriteLine("Result: " + result);
+        }
+
+        static void WorkLimited(int index)
+        {
+            semaphore.WaitOne();
+
+            char letter = (char)('a' + index);
+
+            Thread.Sleep(new Random().Next(200, 800));
+
+            lock (locker)
+            {
+                result += letter;
+                Console.WriteLine("Processing letter " + (index + 1) +
+                    " (" + letter + "): " + result);
+            }
+
+            semaphore.Release();
+        }
+
+        static void WorkPool(int index)
+        {
+            char letter = (char)('a' + index);
+
+            Thread.Sleep(new Random().Next(200, 800));
+
+            lock (locker)
+            {
+                result += letter;
+                Console.WriteLine("Processing letter " + (index + 1) +
+                    " (" + letter + "): " + result);
+            }
+        }
+    }
+}
